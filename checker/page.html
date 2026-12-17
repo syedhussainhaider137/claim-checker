@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claim checker</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1d2129; --muted: #667085; --line: #e3e1da;
+    --accent: #2456c9; --good: #17703f; --good-bg: #e5f3ea; --bad: #b3261e; --bad-bg: #fdebe9;
+    --warn: #8a5a00; --warn-bg: #fff3d1; --chip: #eef0f4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 18px 28px 0; }
+  h1 { margin: 0; font-size: 22px; font-weight: 650; }
+  .sub { margin: 2px 0 14px; color: var(--muted); }
+  nav { display: flex; gap: 4px; }
+  nav button { border: 0; background: none; padding: 10px 14px; font: inherit; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+  main { padding: 22px 28px 60px; max-width: 1280px; margin: 0 auto; }
+  h2 { font-size: 17px; margin: 26px 0 10px; }
+  h2:first-child { margin-top: 0; }
+  .muted { color: var(--muted); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .tile b { display: block; font-size: 26px; font-weight: 650; line-height: 1.2; }
+  .tile span { color: var(--muted); font-size: 13.5px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .pill { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 13px; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink); }
+  .pill.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+  select, input[type=text], textarea { font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--card); color: var(--ink); }
+  textarea { width: 100%; min-height: 130px; resize: vertical; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
+  th { font-weight: 600; color: var(--muted); font-size: 12.5px; text-transform: none; background: #fbfaf8; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr.click { cursor: pointer; }
+  tbody tr.click:hover { background: #faf9f5; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; border-radius: 6px; padding: 1px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .paid { background: var(--good-bg); color: var(--good); }
+  .refused { background: var(--bad-bg); color: var(--bad); }
+  .fixme { background: var(--warn-bg); color: var(--warn); }
+  .chip { display: inline-block; background: var(--chip); border-radius: 5px; padding: 0 6px; font-size: 12.5px; font-family: ui-monospace, Menlo, monospace; }
+  button.go { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.go:disabled { opacity: .55; cursor: wait; }
+  button.plain { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  .two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 980px) { .two { grid-template-columns: 1fr; } }
+  .rule { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .rule:last-child { border-bottom: 0; }
+  .rule.off .text { color: var(--muted); text-decoration: line-through; }
+  .rule .src { color: var(--muted); font-size: 13px; }
+  .rule input { margin-top: 5px; width: 17px; height: 17px; accent-color: var(--accent); }
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); background: var(--card); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(0,0,0,.10); padding: 20px 24px 40px; overflow-y: auto; }
+  #drawer h3 { margin: 18px 0 6px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  #drawer .close { float: right; }
+  dl { display: grid; grid-template-columns: 130px 1fr; gap: 3px 12px; margin: 0; }
+  dt { color: var(--muted); } dd { margin: 0; }
+  .problem { border-left: 3px solid var(--bad); padding: 6px 0 6px 12px; margin: 8px 0; }
+  .problem .src { color: var(--muted); font-size: 13px; }
+  .fix { border-left: 3px solid var(--good); padding: 6px 0 6px 12px; margin: 8px 0; }
+  .note { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
+  .alarm { background: var(--bad-bg); color: var(--bad); font-weight: 600; }
+  #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 10px; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,.2); max-width: 90%; }
+  .quote { border-left: 3px solid var(--line); padding-left: 10px; color: var(--muted); font-style: italic; margin: 6px 0; }
+  .big { font-size: 16px; font-weight: 600; }
+  #trying { background: var(--warn-bg); color: var(--warn); padding: 9px 28px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  #trying button { margin-left: 10px; }
+  .switch { display: flex; gap: 10px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .switch input { width: 17px; height: 17px; accent-color: var(--accent); }
+  code { font-family: ui-monospace, Menlo, monospace; background: var(--chip); border-radius: 4px; padding: 0 5px; font-size: 13px; white-space: pre; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; align-items: start; }
+  .card h2 { margin-top: 0; }
+  .card table { margin-top: 8px; }
+  .small { padding: 3px 9px !important; font-size: 13px !important; }
+  .filebtn { cursor: pointer; display: inline-block; }
+  .grow { flex: 1; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Claim checker</h1>
+  <p class="sub">Will the insurer pay this bill? If not, why, and what is the smallest change that gets it paid?</p>
+  <nav>
+    <button data-tab="bills" class="on">Bills to send</button>
+    <button data-tab="cleaning">Cleaning</button>
+    <button data-tab="rules">Rules</button>
+    <button data-tab="score">How we know it works</button>
+  </nav>
+</header>
+<div id="trying" hidden></div>
+<main>
+  <section id="bills"></section>
+  <section id="cleaning" hidden></section>
+  <section id="rules" hidden></section>
+  <section id="score" hidden></section>
+</main>
+<aside id="drawer" hidden></aside>
+<div id="toast" hidden></div>
+
+<script>
+const $ = (sel, el = document) => el.querySelector(sel);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const money = n => '$' + Number(n || 0).toLocaleString('en-US', {maximumFractionDigits: 0});
+const pct = (a, b) => b ? (100 * a / b).toFixed(1) + '%' : '-';
+const num = n => Number(n).toLocaleString('en-US');
+const LABELS = {D01: 'no verified visit', D02: 'approval has too few units left', D03: 'sent too late', D04: 'wrong modifier',
+  D05: 'duplicate', D06: 'over the daily limit', D07: 'no approval number', D08: 'approval does not fit',
+  D09: 'more units than the visit', D10: 'not whole hours', D99: 'no reason given'};
+let S = null;                                   // everything the server knows
+let view = {group: 'all', insurer: 'all', q: ''};
+
+async function api(path, body) {
+  const res = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : undefined);
+  const json = await res.json();
+  if (json.error) throw new Error(json.error);
+  return json;
+}
+function toast(text) {
+  const t = $('#toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.hidden = true, 6000);
+}
+function badge(verdict, label) {
+  return verdict === 'paid' ? '<span class="badge paid">Paid</span>'
+    : `<span class="badge refused">Refused ${esc(label)}</span>`;
+}
+
+// ---------------------------------------------------------------- Bills to send
+function renderBills() {
+  const u = S.board.unsent;
+  const ups = S.report.uploads;
+  if (view.group === 'uploaded' && !ups.length) view.group = 'all';
+  const rows = S.bills.filter(b =>
+    (view.group === 'uploaded' ? b.uploaded : (view.group === 'all' || b.group === view.group)) &&
+    (view.insurer === 'all' || b.insurer === view.insurer) &&
+    (!view.q || (b.id + ' ' + b.patient + ' ' + b.service + ' ' + b.label).toLowerCase().includes(view.q.toLowerCase())));
+  const pill = (key, text) => `<button class="pill ${view.group === key ? 'on' : ''}" data-group="${key}">${text}</button>`;
+  const todo = b => b.group === 'fine' ? '<span class="muted">Send as it is</span>'
+    : b.fix && b.fix.works ? `<span class="badge fixme">Fix</span> ${esc(b.fix.text)}`
+    : esc(b.fix ? b.fix.text : 'Contact the insurer.');
+  const uploaded = !ups.length ? '' : `<div class="card">
+      <h2>Uploaded bills</h2>
+      ${ups.map(u => `<div><b>${esc(u.name)}</b>: ${u.rows} rows read, ${u.added} bills added${u.repeated ? `, ${u.repeated} repeated row${u.repeated > 1 ? 's' : ''} dropped` : ''}${u.not_used.length ? `, ${u.not_used.length} not used` : ''}.
+        ${u.not_used.map(x => `<div class="note">${esc(x)}</div>`).join('')}</div>`).join('')}
+      ${S.new_names.length ? `<div class="note">${S.new_names.length} insurer name${S.new_names.length > 1 ? 's were' : ' was'} never seen before. Nothing was guessed from the name: the patient's approvals say who the insurer is.
+        <button class="plain small" id="gonames">See them</button></div>` : ''}
+      <table><thead><tr><th>Bill</th><th>What the cleaning changed</th><th>Our call</th><th>Why</th><th>What to do</th></tr></thead><tbody>
+        ${S.bills.filter(b => b.uploaded).map(b => `<tr class="click" data-bill="${esc(b.id)}"><td><b>${esc(b.id)}</b></td>
+          <td>${b.changes.map(c => `${esc(c[0])}: <code>${esc(c[1])}</code> → <code>${esc(c[2])}</code>`).join('<br>') || '<span class="muted">nothing</span>'}</td>
+          <td>${badge(b.verdict, b.label)}</td><td>${esc(b.why)}</td><td>${todo(b)}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="bar" style="margin:10px 0 0"><button class="plain" id="removeups">Remove uploaded bills</button>
+        <span class="muted">Uploaded bills get the same cleaning and checks as the rest. They are kept only while the app is running.</span></div>
+    </div>`;
+  $('#bills').innerHTML = `
+    <div class="tiles">
+      <div class="tile"><b>${num(u.bills)}</b><span>bills waiting to be sent, asking ${money(u.asked)}</span></div>
+      <div class="tile"><b>${num(u.fine_as_sent)}</b><span>pass every check as written</span></div>
+      <div class="tile"><b>${num(u.heading_for_refusal)}</b><span>heading for refusal, worth ${money(u.at_risk)}</span></div>
+      <div class="tile"><b>${num(u.fixable)}</b><span>of those can be fixed before sending, worth ${money(u.rescued)}</span></div>
+    </div>
+    ${uploaded}
+    <div class="bar">
+      ${pill('all', 'All')}${pill('fine', 'Fine as sent')}${pill('fixable', 'Can be fixed')}${pill('stuck', 'Cannot be fixed')}${ups.length ? pill('uploaded', 'Uploaded') : ''}
+      <select id="insurer"><option value="all">Every insurer</option>${Object.entries(S.insurers).map(([id, name]) =>
+        `<option value="${id}" ${view.insurer === id ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>
+      <input type="text" id="q" placeholder="Search bill, patient or label" value="${esc(view.q)}">
+      <span class="muted">${num(rows.length)} bills shown. Click one to see every check.</span>
+      <span class="grow"></span>
+      <label class="plain filebtn">Upload bills (CSV)<input type="file" id="file" accept=".csv,text/csv" hidden></label>
+    </div>
+    <table><thead><tr><th>Bill</th><th>Insurer</th><th>Visit day</th><th class="num">Units</th><th class="num">Asks</th>
+      <th>Our call</th><th>Why</th><th>What to do</th></tr></thead><tbody>
+      ${rows.map(b => `<tr class="click" data-bill="${b.id}">
+        <td><b>${esc(b.id)}</b>${b.uploaded ? ' <span class="chip">uploaded</span>' : ''}<br><span class="muted">${esc(b.patient)} · ${esc(b.service)}</span></td>
+        <td>${esc(S.insurers[b.insurer] || b.insurer)}</td><td>${esc(b.visit_day)}</td>
+        <td class="num">${b.units}</td><td class="num">${money(b.amount)}</td>
+        <td>${badge(b.verdict, b.label)}${b.problems.length > 1 ? `<br><span class="muted">${b.problems.length} problems</span>` : ''}</td>
+        <td>${esc(b.why)}</td>
+        <td>${todo(b)}</td></tr>`).join('')}
+    </tbody></table>`;
+  document.querySelectorAll('#bills [data-group]').forEach(el => el.onclick = () => { view.group = el.dataset.group; renderBills(); });
+  $('#insurer').onchange = e => { view.insurer = e.target.value; renderBills(); };
+  $('#q').oninput = e => { view.q = e.target.value; renderBills(); const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); };
+  document.querySelectorAll('#bills [data-bill]').forEach(el => el.onclick = () => openBill(el.dataset.bill));
+  const put = async (path, body) => {
+    try { const state = await api(path, body); view.group = 'uploaded'; update(state); window.scrollTo(0, 0); } catch (e) { toast(e.message); }
+  };
+  $('#file').onchange = async e => { const f = e.target.files[0]; if (f) put('/api/upload', {name: f.name, text: await f.text()}); };
+  if ($('#removeups')) $('#removeups').onclick = async () => { try { update(await api('/api/remove-uploads', {})); } catch (e) { toast(e.message); } };
+  if ($('#gonames')) $('#gonames').onclick = () => show('cleaning');
+}
+
+async function openBill(id) {
+  let d;
+  try { d = await api('/api/bill?id=' + encodeURIComponent(id)); } catch (e) { return toast(e.message); }
+  const b = d.bill, r = d.record, fix = r.fix;
+  const written = (key, clean) => b.as_written[key].trim() !== String(clean) || b.as_written[key] !== b.as_written[key].trim() ? ` <span class="muted">(written as "${esc(b.as_written[key])}")</span>` : '';
+  const book = (title, k) => !k ? '' : `<h3>${title}</h3>
+    <div>${k.approval ? `Approval <span class="chip">${esc(k.approval)}</span>: ${k.approved} units approved. ` : `Daily limit ${k.limit} units. `}
+      ${k.used} used before this bill, <b>${k.left} left</b>. This bill asks for ${b.units}.</div>
+    ${k.entries.length ? `<table style="margin-top:6px"><tbody>${k.entries.map(e => `<tr><td>${esc(e.bill)}</td><td class="num">${e.units} units</td>
+      <td>${e.sure ? 'paid by the insurer' : 'unsent, expected to be paid'}</td></tr>`).join('')}</tbody></table>` : ''}`;
+  $('#drawer').innerHTML = `
+    <button class="plain close" id="close">Close</button>
+    <div class="big">${esc(b.id)} ${badge(r.verdict, r.label)}</div>
+    <div class="muted">${b.source === 'past' ? 'A past bill. The insurer already answered it.' : 'An unsent bill. It has not gone to the insurer yet.'}</div>
+    <h3>The bill as written</h3>
+    <dl>
+      <dt>Insurer</dt><dd>${esc(d.insurer_name)}${written('insurer', d.insurer_name)}${b.insurer_read_from !== 'the name table' ? ` <span class="muted">(a new name, read from ${esc(b.insurer_read_from)})</span>` : ''}</dd>
+      <dt>Patient</dt><dd>${esc(b.patient)}</dd>
+      <dt>Service</dt><dd>${esc(b.service)}${written('service', b.service)}</dd>
+      <dt>Visit day</dt><dd>${esc(b.visit_day)}${written('visit_day', b.visit_day)}</dd>
+      <dt>${b.source === 'past' ? 'Sent' : 'To be sent'}</dt><dd>${esc(b.sent)}${written('sent', b.sent)}</dd>
+      <dt>Units</dt><dd>${b.units} (${money(b.amount)})</dd>
+      <dt>Approval</dt><dd>${esc(b.approval || 'none')}</dd>
+      <dt>Modifier</dt><dd>${esc(b.modifier || 'none')}${written('modifier', b.modifier)}</dd>
+      <dt>Kind</dt><dd>${b.corrected ? 'Corrected bill for ' + esc(b.original_id) : 'New bill'}</dd>
+    </dl>
+    ${b.source === 'past' ? `<h3>What the insurer said</h3><div>${badge(b.status, b.label)} ${esc(b.remark)}</div>` : ''}
+    <h3>What the checks found</h3>
+    ${!r.problems.length ? `<div class="fix">Passes every check.${d.one_in ? ` About 1 in ${d.one_in} bills like this is still refused.` : ''}</div>` : ''}
+    ${r.problems.map(p => `<div class="problem"><b>${esc(p.label)} · ${esc(LABELS[p.label] || '')}</b><br>${esc(p.why)}
+      <div class="src">Rule: ${esc(p.rule_text)}<br>Source: ${esc(p.rule_source)}</div>
+      ${p.depends_on ? `<div class="note">It would fit if these unsent bills ahead of it are refused: ${p.depends_on.map(esc).join(', ')}. A person should look.</div>` : ''}</div>`).join('')}
+    ${r.problems.length > 1 ? `<div class="muted">The insurer would report only ${esc(r.label)}${r.label_seen_before ? '' : ' (our best guess: these problems were never seen together before)'}. All ${r.problems.length} need fixing.</div>` : ''}
+    ${fix ? `<h3>${fix.works ? 'Suggested fix' : 'Cannot be fixed by changing the bill'}</h3>
+      ${fix.steps.map(s => `<div class="fix">${esc(s)}</div>`).join('')}
+      ${fix.works ? `<div>After this it passes every check and pays <b>${money(fix.pays)}</b> of the ${money(b.amount)} asked.
+        ${r.verdict === 'paid' ? ' This is only needed if the earlier suggested fixes are accepted.' : ''}
+        <span class="muted">A person approves the change before anything is sent.${d.one_in ? ` Even then, about 1 in ${d.one_in} bills that pass every check is still refused.` : ''}</span></div>`
+        : `<div class="problem">${esc(fix.advice)}</div>`}` : ''}
+    ${book('Units on the approval', r.pot)}
+    ${book('Units that day for this patient', r.day)}
+    <h3>Visit records for that patient, service and day</h3>
+    ${d.visits.length ? d.visits.map(v => `<div>${esc(v.start.slice(0, 16))} to ${esc(v.end.slice(0, 16))} · ${v.minutes} minutes · <b>${esc(v.status.replaceAll('_', ' '))}</b></div>`).join('') : '<div>None.</div>'}`;
+  $('#drawer').hidden = false;
+  $('#close').onclick = () => $('#drawer').hidden = true;
+}
+
+// ---------------------------------------------------------------- How we know it works
+function renderScore() {
+  const B = S.board, r = S.report;
+  const months = [...new Set(B.watch.map(w => w.month))].sort();
+  const cell = (insurer, month) => {
+    const w = B.watch.find(x => x.insurer === insurer && x.month === month);
+    return w ? `<td class="num ${w.alarm ? 'alarm' : ''}" title="${w.refused} of ${w.bills}">${w.refused} of ${w.bills}</td>` : '<td class="num muted">-</td>';
+  };
+  $('#score').innerHTML = `
+    <div class="tiles">
+      <div class="tile"><b>${pct(B.right_status, B.past_bills)}</b><span>paid or refused predicted right (${num(B.right_status)} of ${num(B.past_bills)} past bills)</span></div>
+      <div class="tile"><b>${pct(B.right_label, B.past_bills)}</b><span>reason label also right (${num(B.right_label)})</span></div>
+      <div class="tile"><b>${num(B.refused_anyway)}</b><span>bills passed every check and were refused anyway${B.one_in ? `: about 1 in ${B.one_in}` : ''}</span></div>
+    </div>
+    <div class="two">
+      <div>
+        <h2>By insurer</h2>
+        <table><thead><tr><th>Insurer</th><th class="num">Past bills</th><th class="num">Right</th></tr></thead><tbody>
+          ${B.by_insurer.map(x => `<tr><td>${esc(x.name)}</td><td class="num">${num(x.bills)}</td><td class="num">${pct(x.right, x.bills)}</td></tr>`).join('')}</tbody></table>
+        <h2>By month sent</h2>
+        <table><thead><tr><th>Month</th><th class="num">Past bills</th><th class="num">Right</th></tr></thead><tbody>
+          ${B.by_month.map(x => `<tr><td>${x.month}</td><td class="num">${num(x.bills)}</td><td class="num">${pct(x.right, x.bills)}</td></tr>`).join('')}</tbody></table>
+      </div>
+      <div>
+        <h2>By reason label</h2>
+        <table><thead><tr><th>Label</th><th class="num">Insurer said</th><th class="num">We said</th><th class="num">Both</th></tr></thead><tbody>
+          ${B.labels.map(x => `<tr><td><span class="chip">${x.label}</span> ${esc(LABELS[x.label] || '')}</td><td class="num">${x.insurer_said}</td><td class="num">${x.we_said}</td><td class="num">${x.both}</td></tr>`).join('')}</tbody></table>
+      </div>
+    </div>
+    <h2>Refusals no rule explains</h2>
+    <p class="muted">Past bills that pass every check but were refused. A remark that names a requirement we do not have is a rule we are missing.</p>
+    <table><thead><tr><th class="num">Bills</th><th>The insurer's remark</th><th>Insurers</th></tr></thead><tbody>
+      ${B.unexplained.map(x => `<tr><td class="num">${x.count}</td><td>${esc(x.remark)}</td>
+        <td>${Object.keys(x.insurers).map(id => esc(S.insurers[id] || id)).join(', ')}</td></tr>`).join('') || '<tr><td colspan="3">None.</td></tr>'}
+    </tbody></table>
+    <h2>The watch: unexplained refusals by insurer and month</h2>
+    <p class="muted">Refused bills out of those that pass every check. The usual share is ${(100 * B.usual_share).toFixed(1)}% a month. A cell turns red above 5% (with at least 5 such bills): a rule we do not know has probably started.</p>
+    <table><thead><tr><th>Insurer</th>${months.map(m => `<th class="num">${m}</th>`).join('')}</tr></thead><tbody>
+      ${Object.entries(S.insurers).map(([id, name]) => `<tr><td>${esc(name)}</td>${months.map(m => cell(id, m)).join('')}</tr>`).join('')}
+    </tbody></table>
+    `;
+}
+
+// ---------------------------------------------------------------- Cleaning
+function renderCleaning() {
+  const r = S.report, ex = r.examples, off = S.trying.cleaning_off;
+  const show = v => `<code>${esc(v === '' ? '(blank)' : v)}</code>`;
+  const rows = list => list.map(e => `<tr><td>${esc(e.bill)}</td><td>${show(e.before)}</td><td>${show(e.after)}</td></tr>`).join('');
+  const sw = step => `<label class="switch"><input type="checkbox" data-step="${step}" ${off.includes(step) ? '' : 'checked'}>
+    <span>This fix is <b>${off.includes(step) ? 'off' : 'on'}</b>. Untick it to see what happens without it.</span></label>`;
+  const newNames = !S.new_names.length ? '' : `<div class="card"><h2>Insurer names the app had not seen</h2>
+      <p class="muted">These spellings are not in the name table. Nothing was guessed from the name. All of a patient's approvals are with one insurer, so the patient tells us who the insurer is.</p>
+      <table><thead><tr><th>As written</th><th>Read as</th><th>How</th><th class="num">Bills</th></tr></thead><tbody>
+        ${S.new_names.map(n => `<tr><td>${show(n.written)}</td>
+          <td>${Object.keys(n.read_as).map(id => `${esc(id)} · ${esc(S.insurers[id] || '')}`).join(', ') || '<b>Not known. Left for a person.</b>'}</td>
+          <td>${n.how.length ? 'from ' + n.how.map(esc).join(' or ') : 'the patient\'s approvals do not settle it'}</td>
+          <td class="num">${n.bills}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  $('#cleaning').innerHTML = `
+    ${newNames}
+    <p class="muted">The bills were exported as they were typed, so the same thing is written in several ways. Four fixes, all plain code.
+      The original files are never changed. Read ${num(r.past_bills)} past bills, ${num(r.unsent_bills)} unsent bills, ${num(r.visits)} visits and ${num(r.approvals)} approvals.</p>
+    <div class="cols">
+      <div class="card"><h2>1. Dates</h2>
+        ${num(r.slash_dates)} bills carry a date with slashes. A dash means year-month-day. A slash means month/day/year. Anything else stops the program instead of guessing.
+        <table><thead><tr><th>Bill</th><th>As written</th><th>Read as</th></tr></thead><tbody>${rows(ex.dates)}</tbody></table>
+        <div class="switch muted">This fix cannot be switched off: those ${num(r.slash_dates)} bills would be unreadable.</div>
+      </div>
+      <div class="card"><h2>2. Insurer names</h2>
+        Three insurers are written nine ways. ${num(r.insurer_names_mapped)} bills use a name instead of the ID. Capitals, spaces and punctuation are ignored when comparing.
+        A name the app has never seen is not guessed. The insurer is read from the patient's approvals, because every patient here has one insurer. The pack's own bills never needed this: all nine spellings were known.
+        <table><thead><tr><th>As written</th><th>Read as</th><th class="num">Bills</th></tr></thead><tbody>
+          ${r.spellings.map(x => `<tr><td>${show(x.written)}</td><td>${esc(x.read_as)} ${esc(S.insurers[x.read_as] || '')}</td><td class="num">${num(x.bills)}</td></tr>`).join('')}</tbody></table>
+        ${sw('names')}
+      </div>
+      <div class="card"><h2>3. Service codes and modifiers</h2>
+        ${r.service_codes_tidied} service codes and ${r.modifiers_tidied} modifiers have a stray space or small letters. The fix: capital letters, no spaces.
+        <table><thead><tr><th>Bill</th><th>As written</th><th>Read as</th></tr></thead><tbody>${rows(ex.codes.slice(0, 2))}${rows(ex.modifiers)}</tbody></table>
+        ${sw('codes').replace('This fix', 'The service-code fix')}${sw('modifiers').replace('This fix', 'The modifier fix')}
+      </div>
+      <div class="card"><h2>4. Repeated rows</h2>
+        ${r.repeated_rows_removed} rows appear twice. A row is dropped only when every column matches the first one. Same bill number with different content would go to a person instead.
+        <table><thead><tr><th>Bill</th><th>Found</th><th>Done</th></tr></thead><tbody>
+          ${ex.repeats.map(e => `<tr><td>${esc(e.bill)}</td><td>${esc(e.before)}</td><td>${esc(e.after)}</td></tr>`).join('')}</tbody></table>
+        ${sw('repeats')}
+      </div>
+    </div>`;
+  document.querySelectorAll('#cleaning [data-step]').forEach(el => el.onchange = async () => {
+    try { update(await api('/api/try-cleaning', {step: el.dataset.step, on: el.checked})); } catch (e) { toast(e.message); }
+  });
+}
+
+// ---------------------------------------------------------------- Rules
+function renderRules() {
+  const groups = [['all', 'Every insurer'], ...Object.entries(S.insurers)];
+  const settings = r => ['days_allowed', 'for_visits_from', 'service', 'modifier', 'days', 'max_units', 'multiple', 'round_up_from_minutes']
+    .filter(k => r[k] !== undefined && r[k] !== '').map(k => `${k.replaceAll('_', ' ')}: ${esc(r[k])}`).join(' · ');
+  $('#rules').innerHTML = `
+    <p class="muted">Every check comes from this list of ${S.rules.length} rules. Each one is in plain words with the document it came from.
+      Untick a rule to see what it is worth: every bill is checked again at once. Nothing you do here is saved.</p>
+    <div class="cols">
+      ${groups.map(([id, name]) => `<div class="card"><h2>${esc(name)}</h2>
+        ${S.rules.filter(r => r.insurer === id).map(r => `<label class="rule ${r.on ? '' : 'off'}">
+          <input type="checkbox" data-rule="${esc(r.id)}" ${r.on ? 'checked' : ''}>
+          <div><span class="chip">${r.label}</span> <span class="text">${esc(r.text)}</span>
+            <div class="src">${settings(r) ? settings(r) + '<br>' : ''}Source: ${esc(r.source)}</div></div></label>`).join('') || '<div class="muted">No rules of its own.</div>'}
+      </div>`).join('')}
+    </div>`;
+  document.querySelectorAll('#rules [data-rule]').forEach(el => el.onchange = async () => {
+    try { update(await api('/api/try-rule', {id: el.dataset.rule, on: el.checked})); } catch (e) { toast(e.message); }
+  });
+}
+
+// ---------------------------------------------------------------- trying things out
+function renderTrying() {
+  const t = S.trying, bar = $('#trying');
+  const names = [...t.rules_off.map(id => 'rule "' + (S.rules.find(r => r.id === id) || {}).text + '"'),
+                 ...t.cleaning_off.map(step => 'cleaning fix "' + S.steps[step] + '"')];
+  const added = S.report.uploads.reduce((sum, u) => sum + u.added, 0);
+  bar.hidden = !names.length && !added;
+  if (bar.hidden) return;
+  bar.innerHTML = (names.length ? `<b>Trying things out.</b> Switched off: ${names.map(esc).join('; ')}. The numbers on every screen reflect this. Nothing is saved.
+    <button class="plain small" id="reset">Reset</button> ` : '')
+    + (added ? `<b>${added} uploaded bill${added > 1 ? 's are' : ' is'} included</b> in the numbers. <button class="plain small" id="removeups2">Remove them</button>` : '');
+  if ($('#reset')) $('#reset').onclick = async () => { try { update(await api('/api/reset', {})); } catch (e) { toast(e.message); } };
+  if ($('#removeups2')) $('#removeups2').onclick = async () => { try { update(await api('/api/remove-uploads', {})); } catch (e) { toast(e.message); } };
+}
+
+// ---------------------------------------------------------------- shared
+function update(state) {
+  S = state;
+  render();
+  const c = state.changed;
+  if (c) toast(`All bills checked again. Past bills predicted wrong: ${c.wrong_before} of ${num(c.bills_before)} → ${c.wrong_after} of ${num(c.bills_after)}.`);
+}
+function render() { renderBills(); renderCleaning(); renderRules(); renderScore(); renderTrying(); }
+function show(tab) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== tab);
+  $('#drawer').hidden = true;
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.tab));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#drawer').hidden = true; });
+api('/api/state').then(s => { S = s; render(); }).catch(e => { $('#bills').innerHTML = `<div class="card">Could not load: ${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

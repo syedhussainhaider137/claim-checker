@@ -1,0 +1,183 @@
+{
+  "about": "The rule list. Every rule says in plain words what the insurer checks and which document it came from (the documents are not in this repository). The program reads this file; nothing about an insurer is hard-coded. Set \"on\" to false to switch a rule off.",
+  "insurers": {
+    "PY01": {
+      "name": "Northwind Health Plan",
+      "also_written_as": [
+        "NORTHWIND HP",
+        "NORTHWIND HEALTH PLAN"
+      ]
+    },
+    "PY02": {
+      "name": "Harbor Medicaid Plan",
+      "also_written_as": [
+        "HARBOR MEDICAID",
+        "HARBOR MEDICAID PLAN"
+      ]
+    },
+    "PY03": {
+      "name": "Summit Care Partners",
+      "also_written_as": [
+        "SUMMIT CARE",
+        "SUMMIT CARE PARTNERS"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "id": "visit-verified",
+      "label": "D01",
+      "insurer": "all",
+      "kind": "verified_visit",
+      "on": true,
+      "text": "There must be a verified visit for the same patient, service and day. A visit belongs to the day it started.",
+      "source": "billing_basics.md; Northwind manual 4.2; Harbor guide, Visit verification; Summit handbook 9.1"
+    },
+    {
+      "id": "northwind-units",
+      "label": "D09",
+      "insurer": "PY01",
+      "kind": "units_within_visit",
+      "on": true,
+      "round_up_from_minutes": 8,
+      "text": "Northwind: units of 15 minutes. After the last full unit, 8 or more leftover minutes count as one more unit.",
+      "source": "Northwind manual 4.3"
+    },
+    {
+      "id": "harbor-units",
+      "label": "D09",
+      "insurer": "PY02",
+      "kind": "units_within_visit",
+      "on": true,
+      "round_up_from_minutes": 0,
+      "text": "Harbor: only complete 15-minute units of verified time can be billed.",
+      "source": "Harbor guide, Visit verification"
+    },
+    {
+      "id": "summit-units",
+      "label": "D09",
+      "insurer": "PY03",
+      "kind": "units_within_visit",
+      "on": true,
+      "round_up_from_minutes": 0,
+      "text": "Summit: only complete 15-minute units of verified time can be billed.",
+      "source": "Summit handbook 9.1"
+    },
+    {
+      "id": "approval-number",
+      "label": "D07",
+      "insurer": "all",
+      "kind": "approval_number_required",
+      "on": true,
+      "text": "Every bill must carry an approval number.",
+      "source": "Northwind manual 4.5; Harbor guide, Authorizations; Summit handbook 9.2"
+    },
+    {
+      "id": "approval-fits",
+      "label": "D08",
+      "insurer": "all",
+      "kind": "approval_must_fit",
+      "on": true,
+      "text": "The approval must be for the same patient, service and insurer, and must cover the visit date.",
+      "source": "billing_basics.md; Northwind manual 4.5; Harbor guide, Authorizations; Summit handbook 9.2"
+    },
+    {
+      "id": "approval-units-left",
+      "label": "D02",
+      "insurer": "all",
+      "kind": "pot",
+      "on": true,
+      "text": "Each paid bill uses up units from the approval, in the order bills were sent. A bill asking for more than is left is refused.",
+      "source": "billing_basics.md; Northwind manual 4.5; Harbor guide, Authorizations; Summit handbook 9.2"
+    },
+    {
+      "id": "northwind-deadline-30",
+      "label": "D03",
+      "insurer": "PY01",
+      "kind": "sending_deadline",
+      "on": true,
+      "days_allowed": 30,
+      "for_visits_from": "",
+      "text": "Northwind: the bill must arrive within 30 days of the visit.",
+      "source": "Northwind manual 6.1"
+    },
+    {
+      "id": "northwind-deadline-45",
+      "label": "D03",
+      "insurer": "PY01",
+      "kind": "sending_deadline",
+      "on": true,
+      "days_allowed": 45,
+      "for_visits_from": "2026-08-01",
+      "text": "Northwind: for visits from 1 August 2026, the bill must arrive within 45 days of the visit.",
+      "source": "Northwind bulletin 2026-07"
+    },
+    {
+      "id": "summit-deadline-60",
+      "label": "D03",
+      "insurer": "PY03",
+      "kind": "sending_deadline",
+      "on": true,
+      "days_allowed": 60,
+      "for_visits_from": "",
+      "text": "Summit: the bill must arrive within 60 days of the visit.",
+      "source": "Summit handbook 9.3"
+    },
+    {
+      "id": "harbor-modifier-u2",
+      "label": "D04",
+      "insurer": "PY02",
+      "kind": "modifier",
+      "on": true,
+      "service": "T1019",
+      "modifier": "U2",
+      "days": "every day",
+      "for_visits_from": "",
+      "text": "Harbor: personal care (T1019) must be billed with modifier U2.",
+      "source": "Harbor guide, Modifiers"
+    },
+    {
+      "id": "harbor-modifier-u3-weekend",
+      "label": "D04",
+      "insurer": "PY02",
+      "kind": "modifier",
+      "on": true,
+      "service": "T1019",
+      "modifier": "U3",
+      "days": "weekend",
+      "for_visits_from": "2026-09-01",
+      "text": "Harbor: personal care (T1019) on a Saturday or Sunday needs modifier U3 instead of U2, for visits from 1 September 2026.",
+      "source": "Harbor notice 2026-08"
+    },
+    {
+      "id": "no-duplicates",
+      "label": "D05",
+      "insurer": "all",
+      "kind": "no_duplicates",
+      "on": true,
+      "text": "A second new bill for the same patient, service, day and insurer is refused, whatever happened to the first. A corrected bill is not a duplicate.",
+      "source": "billing_basics.md; Northwind manual 6.4; Harbor guide, Duplicates; Summit handbook 9.4"
+    },
+    {
+      "id": "harbor-daily-limit",
+      "label": "D06",
+      "insurer": "PY02",
+      "kind": "daily_limit",
+      "on": true,
+      "max_units": 32,
+      "text": "Harbor: at most 32 paid units per patient per day, all services added together.",
+      "source": "Harbor guide, Daily maximum"
+    },
+    {
+      "id": "summit-whole-hours",
+      "label": "D10",
+      "insurer": "PY03",
+      "kind": "units_multiple",
+      "on": true,
+      "multiple": 4,
+      "for_visits_from": "2026-07-01",
+      "text": "Summit: units must be a multiple of 4 (whole hours), for visits from 1 July 2026.",
+      "source": "Not in any document. Found in refusal remarks that name contract amendment 3. Start date taken from the past bills."
+    }
+  ]
+}
